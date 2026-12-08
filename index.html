@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Links</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" class="wrap"><div class="loading">불러오는 중…</div></main>
+
+<script src="crypto.js"></script>
+<script>
+(async () => {
+  const app = document.getElementById('app');
+  const { esc, safeUrl, ICON } = LT;
+  const SKEY = 'lt-site-pass';
+  let raw, data;
+
+  try {
+    const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+    raw = await r.json();
+  } catch (e) {
+    app.innerHTML = '<p class="loading">링크를 불러오지 못했어요.</p>';
+    return;
+  }
+
+  if (!raw.locked) return render(raw.data);
+
+  // 사이트 전체 잠금: 이번 창에서 이미 열었으면 바로 통과
+  const saved = sessionStorage.getItem(SKEY);
+  if (saved) {
+    try { return render(JSON.parse(await LT.decrypt(raw.box, saved))); }
+    catch (e) { sessionStorage.removeItem(SKEY); }
+  }
+  gate();
+
+  function gate() {
+    app.innerHTML = `
+      <div class="gate">
+        <div class="lock-big">${ICON.lock}</div>
+        <p class="gate-title">비밀번호가 걸려 있어요</p>
+        ${raw.hint ? `<p class="muted">${esc(raw.hint)}</p>` : ''}
+        <form id="gf">
+          <input class="input" type="password" id="gp" placeholder="비밀번호" autocomplete="current-password">
+          <button class="btn btn-primary" type="submit">열기</button>
+          <p class="err" id="ge"></p>
+        </form>
+      </div>`;
+    const f = document.getElementById('gf'), p = document.getElementById('gp'), e = document.getElementById('ge');
+    p.focus();
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      e.textContent = '';
+      f.querySelector('button').disabled = true;
+      try {
+        const d = JSON.parse(await LT.decrypt(raw.box, p.value));
+        sessionStorage.setItem(SKEY, p.value);
+        render(d);
+      } catch (err) {
+        e.textContent = '비밀번호가 맞지 않아요.';
+        p.select();
+        f.querySelector('button').disabled = false;
+      }
+    };
+  }
+
+  function render(d) {
+    data = d;
+    const p = d.profile || {};
+    document.title = p.name || 'Links';
+    const first = p.name ? [...p.name.trim()][0] : '';
+    app.innerHTML = `
+      <header class="profile">
+        ${p.avatar ? `<img class="avatar" src="${esc(safeUrl(p.avatar))}" alt="">`
+          : first ? `<div class="avatar ph">${esc(first)}</div>` : ''}
+        ${p.name ? `<h1 class="name">${esc(p.name)}</h1>` : ''}
+        ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+      </header>
+      <ul class="links">${(d.links || []).map(item).join('')}</ul>
+      ${p.footer ? `<p class="foot">${esc(p.footer)}</p>` : ''}`;
+    app.querySelectorAll('[data-lock]').forEach(bindLock);
+  }
+
+  function item(l, i) {
+    if (l.kind === 'header') return `<li class="sec">${esc(l.title)}</li>`;
+    if (l.lock) {
+      return `<li data-lock="${i}">
+        <button class="link" type="button">${esc(l.title || '잠긴 링크')}<span class="ic">${ICON.lock}</span></button>
+      </li>`;
+    }
+    const u = safeUrl(l.url);
+    if (!u) return '';
+    return `<li><a class="link" href="${esc(u)}" target="_blank" rel="noopener">${esc(l.title || u)}</a></li>`;
+  }
+
+  // 링크별 잠금: 누르면 비밀번호 칸이 펼쳐지고, 맞으면 진짜 링크로 바뀜
+  function bindLock(li) {
+    const l = data.links[+li.dataset.lock];
+    li.querySelector('button').onclick = () => {
+      if (li.querySelector('form')) return li.querySelector('input').focus();
+      li.insertAdjacentHTML('beforeend', `
+        ${l.hint ? `<p class="hint">${esc(l.hint)}</p>` : ''}
+        <form class="unlock">
+          <input class="input" type="password" placeholder="비밀번호" autocomplete="off">
+          <button class="btn btn-primary" type="submit">확인</button>
+        </form>
+        <p class="err"></p>`);
+      const f = li.querySelector('form'), p = f.querySelector('input'), e = li.querySelector('.err');
+      p.focus();
+      f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        e.textContent = '';
+        try {
+          const u = safeUrl(await LT.decrypt(l.lock, p.value));
+          li.innerHTML = `<a class="link open" href="${esc(u)}" target="_blank" rel="noopener">${esc(l.title || u)}<span class="ic">${ICON.arrow}</span></a>`;
+        } catch (err) {
+          e.textContent = '비밀번호가 맞지 않아요.';
+          p.select();
+        }
+      };
+    };
+  }
+})();
+</script>
+</body>
+</html>

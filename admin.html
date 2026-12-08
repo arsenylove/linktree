@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>관리실</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap { max-width: 560px; padding: 40px 20px 140px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 8px; }
+  .top h1 { font-size: 20px; font-weight: 700; }
+  .top .acts { display: flex; gap: 6px; }
+  .top .btn { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+  .card h2 { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--sub); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .chk input { width: 18px; height: 18px; accent-color: #111; }
+  .note { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 10px; }
+  .note b { color: var(--fg); font-weight: 600; }
+
+  .it { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+  .it.sec-it { background: var(--soft); }
+  .it-top { display: flex; align-items: center; justify-content: space-between; }
+  .tag { font-size: 11px; font-weight: 700; color: var(--sub); }
+  .it-acts { display: flex; gap: 4px; }
+  .mini { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--sub); }
+  .mini:hover { background: var(--soft); color: var(--fg); }
+  .mini:disabled { opacity: .35; cursor: default; }
+  .lockbox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--soft); }
+  .lockbox .input { background: #fff; }
+  .addrow { display: flex; gap: 8px; }
+  .addrow .btn { flex: 1; }
+  .empty { text-align: center; color: var(--faint); font-size: 13px; padding: 18px 0 24px; }
+
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); }
+  .savebar-in { max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .savebar .btn { flex: 0 0 auto; min-width: 120px; }
+  .status { flex: 1; font-size: 12px; color: var(--sub); }
+  .status.bad { color: var(--err); }
+  .status.good { color: #1a8a4a; }
+
+  .login { max-width: 380px; margin: 0 auto; padding-top: 8vh; }
+  .login h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .login .sub { color: var(--sub); font-size: 13px; margin-bottom: 24px; }
+  .login .btn-primary { width: 100%; margin-top: 4px; }
+</style>
+</head>
+<body>
+<main id="app" class="wrap"></main>
+
+<script src="crypto.js"></script>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const { esc } = LT;
+  const FILE = 'data.json';
+
+  // ── 상태 ──
+  let cfg = loadCfg();
+  let sha = null;          // data.json의 현재 버전
+  let raw = null;          // 불러온 원본
+  let sitePass = '';       // 사이트 전체 비밀번호 (이번 접속 동안만 기억)
+  let profile = { name: '', bio: '', avatar: '', footer: '' };
+  let items = [];          // {kind, title, url, hint, locked, box, pass, knownPass}
+  let site = { lock: false, hint: '', newPass: '' };
+
+  // 주소에서 아이디/저장소 자동 인식 (아이디.github.io/저장소/admin.html)
+  function guess() {
+    const h = location.hostname;
+    if (!h.endsWith('.github.io')) return {};
+    const owner = h.split('.')[0];
+    const seg = location.pathname.split('/').filter(Boolean)[0];
+    return { owner, repo: seg && !seg.includes('.') ? seg : h };
+  }
+  function loadCfg() {
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem('lt-cfg') || '{}'); } catch (e) {}
+    const g = guess();
+    return {
+      owner: c.owner || g.owner || '',
+      repo: c.repo || g.repo || '',
+      branch: c.branch || 'main',
+      token: localStorage.getItem('lt-token') || sessionStorage.getItem('lt-token') || '',
+      remember: !!localStorage.getItem('lt-token'),
+    };
+  }
+  function saveCfg() {
+    localStorage.setItem('lt-cfg', JSON.stringify({ owner: cfg.owner, repo: cfg.repo, branch: cfg.branch }));
+    localStorage.removeItem('lt-token');
+    sessionStorage.removeItem('lt-token');
+    (cfg.remember ? localStorage : sessionStorage).setItem('lt-token', cfg.token);
+  }
+
+  // ── 깃허브 API ──
+  function errText(status, msg) {
+    if (status === 401) return '토큰이 맞지 않거나 만료됐어요.';
+    if (status === 403) return '토큰 권한이 부족해요. Contents 읽기/쓰기 권한을 확인해 주세요.';
+    if (status === 404) return '저장소를 찾을 수 없어요. 아이디·저장소 이름과 토큰 접근 범위를 확인해 주세요.';
+    if (status === 409 || status === 422) return '다른 곳에서 파일이 바뀌었어요. 새로고침 후 다시 저장해 주세요.';
+    return `오류가 났어요 (${status}) ${msg || ''}`;
+  }
+  async function gh(method, path, body) {
+    const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}${path}`, {
+      method,
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!r.ok) {
+      let m = '';
+      try { m = (await r.json()).message; } catch (e) {}
+      const err = new Error(errText(r.status, m));
+      err.status = r.status;
+      throw err;
+    }
+    return r.json();
+  }
+
+  // ── 1. 로그인 ──
+  function loginView(msg) {
+    app.innerHTML = `
+      <div class="login">
+        <h1>관리실</h1>
+        <p class="sub">깃허브 토큰으로 링크를 수정하고 저장해요.</p>
+        <form id="lf">
+          <div class="row">
+            <div class="field"><label>깃허브 아이디</label><input class="input" id="owner" value="${esc(cfg.owner)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+            <div class="field"><label>저장소 이름</label><input class="input" id="repo" value="${esc(cfg.repo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          </div>
+          <div class="field"><label>토큰</label><input class="input" id="token" type="password" value="${esc(cfg.token)}" placeholder="github_pat_…" autocomplete="off"></div>
+          <div class="field"><label class="chk"><input type="checkbox" id="remember" ${cfg.remember ? 'checked' : ''}> 이 기기에서 토큰 기억하기</label></div>
+          <button class="btn btn-primary" type="submit">들어가기</button>
+          <p class="err" id="le">${esc(msg || '')}</p>
+        </form>
+      </div>`;
+    document.getElementById('lf').onsubmit = async (e) => {
+      e.preventDefault();
+      cfg.owner = document.getElementById('owner').value.trim();
+      cfg.repo = document.getElementById('repo').value.trim();
+      cfg.token = document.getElementById('token').value.trim();
+      cfg.remember = document.getElementById('remember').checked;
+      if (!cfg.owner || !cfg.repo || !cfg.token) return (document.getElementById('le').textContent = '세 칸을 모두 채워 주세요.');
+      const b = e.target.querySelector('button');
+      b.disabled = true; b.textContent = '확인 중…';
+      try {
+        const repo = await gh('GET', '');
+        cfg.branch = repo.default_branch || 'main';
+        saveCfg();
+        await load();
+      } catch (err) {
+        b.disabled = false; b.textContent = '들어가기';
+        document.getElementById('le').textContent = err.message;
+      }
+    };
+  }
+
+  // ── 2. 불러오기 ──
+  async function load() {
+    try {
+      const f = await gh('GET', `/contents/${FILE}?ref=${encodeURIComponent(cfg.branch)}`);
+      sha = f.sha;
+      raw = JSON.parse(LT.fromB64(f.content));
+    } catch (err) {
+      if (err.status !== 404) throw err;
+      sha = null;
+      raw = { version: 1, locked: false, data: { profile: {}, links: [] } };
+    }
+    if (raw.locked) return siteGate();
+    fill(raw.data);
+  }
+
+  function siteGate() {
+    app.innerHTML = `
+      <div class="gate">
+        <div class="lock-big">${LT.ICON.lock}</div>
+        <p class="gate-title">사이트 비밀번호를 입력해 주세요</p>
+        <p class="muted">잠긴 내용을 수정하려면 필요해요.</p>
+        <form id="gf">
+          <input class="input" type="password" id="gp" placeholder="사이트 비밀번호">
+          <button class="btn btn-primary" type="submit">열기</button>
+          <p class="err" id="ge"></p>
+        </form>
+      </div>`;
+    const p = document.getElementById('gp');
+    p.focus();
+    document.getElementById('gf').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const d = JSON.parse(await LT.decrypt(raw.box, p.value));
+        sitePass = p.value;
+        site.lock = true;
+        site.hint = raw.hint || '';
+        fill(d);
+      } catch (err) {
+        document.getElementById('ge').textContent = '비밀번호가 맞지 않아요.';
+        p.select();
+      }
+    };
+  }
+
+  function fill(d) {
+    d = d || {};
+    profile = Object.assign({ name: '', bio: '', avatar: '', footer: '' }, d.profile || {});
+    items = (d.links || []).map((l) =>
+      l.kind === 'header'
+        ? { kind: 'header', title: l.title || '' }
+        : { kind: 'link', title: l.title || '', url: l.url || '', hint: l.hint || '', locked: !!l.lock, box: l.lock || null, pass: '', knownPass: '' }
+    );
+    if (!raw.locked) { site.lock = false; site.hint = raw.hint || ''; }
+    editor();
+  }
+
+  // ── 3. 편집 화면 ──
+  function editor() {
+    app.innerHTML = `
+      <div class="top">
+        <h1>관리실</h1>
+        <div class="acts">
+          <a class="btn" href="./" target="_blank" style="display:flex;align-items:center;text-decoration:none;color:inherit">사이트 보기</a>
+          <button class="btn" id="out">나가기</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>프로필</h2>
+        <div class="field"><label>이름</label><input class="input" data-p="name" value="${esc(profile.name)}"></div>
+        <div class="field"><label>소개</label><textarea class="input" data-p="bio" rows="2">${esc(profile.bio)}</textarea></div>
+        <div class="field"><label>프로필 이미지 주소 (비우면 이름 첫 글자)</label><input class="input" data-p="avatar" value="${esc(profile.avatar)}" placeholder="https://…" autocapitalize="off"></div>
+        <div class="field"><label>맨 아래 작은 글씨 (선택)</label><input class="input" data-p="footer" value="${esc(profile.footer)}"></div>
+      </section>
+
+      <section class="card">
+        <h2>링크</h2>
+        <div id="list"></div>
+        <div class="addrow">
+          <button class="btn" id="addLink">+ 링크</button>
+          <button class="btn" id="addSec">+ 구분 제목</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>사이트 전체 잠금</h2>
+        <label class="chk"><input type="checkbox" id="slock" ${site.lock ? 'checked' : ''}> 들어올 때 비밀번호 묻기</label>
+        <div id="sbox" style="margin-top:12px;${site.lock ? '' : 'display:none'}">
+          <div class="field"><label>비밀번호</label><input class="input" type="password" id="spass" autocomplete="new-password" placeholder="${sitePass ? '바꿀 때만 입력 (비우면 그대로)' : '비밀번호'}"></div>
+          <div class="field"><label>힌트 (선택 · 잠금 화면에 보여요)</label><input class="input" id="shint" value="${esc(site.hint)}"></div>
+        </div>
+        <p class="note">전체 잠금을 켜면 이름·소개·링크 제목까지 모두 암호화돼요. 링크마다 따로 비밀번호를 거는 것도 함께 쓸 수 있어요.</p>
+      </section>
+
+      <div class="savebar"><div class="savebar-in">
+        <span class="status" id="st">${sha ? '' : '아직 저장된 데이터가 없어요.'}</span>
+        <button class="btn btn-primary" id="save">저장하기</button>
+      </div></div>`;
+
+    app.querySelectorAll('[data-p]').forEach((el) => (el.oninput = () => { profile[el.dataset.p] = el.value; dirty(); }));
+    document.getElementById('addLink').onclick = () => { items.push({ kind: 'link', title: '', url: '', hint: '', locked: false, box: null, pass: '', knownPass: '' }); list(true); dirty(); };
+    document.getElementById('addSec').onclick = () => { items.push({ kind: 'header', title: '' }); list(true); dirty(); };
+    document.getElementById('slock').onchange = (e) => { site.lock = e.target.checked; document.getElementById('sbox').style.display = site.lock ? '' : 'none'; dirty(); };
+    document.getElementById('spass').oninput = (e) => { site.newPass = e.target.value; dirty(); };
+    document.getElementById('shint').oninput = (e) => { site.hint = e.target.value; dirty(); };
+    document.getElementById('save').onclick = save;
+    document.getElementById('out').onclick = () => {
+      localStorage.removeItem('lt-token'); sessionStorage.removeItem('lt-token');
+      cfg.token = ''; sitePass = '';
+      loginView();
+    };
+    list();
+  }
+
+  function list(focusLast) {
+    const box = document.getElementById('list');
+    if (!items.length) { box.innerHTML = '<p class="empty">아래 버튼으로 링크를 추가해 주세요.</p>'; return; }
+    box.innerHTML = items.map((it, i) => {
+      const acts = `<div class="it-acts">
+          <button class="mini" data-a="up" ${i === 0 ? 'disabled' : ''} aria-label="위로">↑</button>
+          <button class="mini" data-a="down" ${i === items.length - 1 ? 'disabled' : ''} aria-label="아래로">↓</button>
+          <button class="mini" data-a="del" aria-label="삭제">✕</button>
+        </div>`;
+      if (it.kind === 'header') {
+        return `<div class="it sec-it" data-i="${i}">
+          <div class="it-top"><span class="tag">구분 제목</span>${acts}</div>
+          <input class="input" data-f="title" value="${esc(it.title)}" placeholder="예) 작업물">
+        </div>`;
+      }
+      const hidden = it.box && !it.url;
+      return `<div class="it" data-i="${i}">
+        <div class="it-top"><span class="tag">링크${it.locked ? ' · 🔒' : ''}</span>${acts}</div>
+        <input class="input" data-f="title" value="${esc(it.title)}" placeholder="버튼에 보일 이름">
+        <input class="input" data-f="url" value="${esc(it.url)}" placeholder="${hidden ? '🔒 암호화된 주소 · 바꿀 때만 새로 입력' : 'https://…'}" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+        <label class="chk"><input type="checkbox" data-f="locked" ${it.locked ? 'checked' : ''}> 이 링크에 비밀번호 걸기</label>
+        ${it.locked ? `<div class="lockbox">
+          <input class="input" type="password" data-f="pass" value="${esc(it.pass)}" autocomplete="new-password" placeholder="${it.box || it.knownPass ? '링크 비밀번호 · 바꿀 때만 입력' : '링크 비밀번호'}">
+          <input class="input" data-f="hint" value="${esc(it.hint)}" placeholder="힌트 (선택)">
+        </div>` : ''}
+      </div>`;
+    }).join('');
+
+    box.querySelectorAll('.it').forEach((el) => {
+      const i = +el.dataset.i;
+      el.querySelectorAll('[data-f]').forEach((inp) => {
+        const f = inp.dataset.f;
+        if (inp.type === 'checkbox') {
+          inp.onchange = () => { items[i][f] = inp.checked; list(); dirty(); };
+        } else {
+          inp.oninput = () => { items[i][f] = inp.value; dirty(); };
+        }
+      });
+      el.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'del') {
+          const t = items[i].title || (items[i].kind === 'header' ? '구분 제목' : '이 링크');
+          if (!confirm(`'${t}'을(를) 지울까요?`)) return;
+          items.splice(i, 1);
+        } else {
+          const j = a === 'up' ? i - 1 : i + 1;
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        list(); dirty();
+      }));
+    });
+    if (focusLast) {
+      const last = box.lastElementChild;
+      last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      last.querySelector('[data-f="title"]').focus();
+    }
+  }
+
+  function status(t, cls) {
+    const s = document.getElementById('st');
+    if (!s) return;
+    s.textContent = t;
+    s.className = 'status' + (cls ? ' ' + cls : '');
+  }
+  function dirty() { status('저장하지 않은 변경이 있어요.'); }
+
+  // ── 4. 저장 ──
+  async function buildLinks() {
+    const out = [];
+    for (let n = 0; n < items.length; n++) {
+      const it = items[n];
+      const where = `${n + 1}번째 항목`;
+      const title = (it.title || '').trim();
+      if (it.kind === 'header') { if (title) out.push({ kind: 'header', title }); continue; }
+
+      const url = (it.url || '').trim();
+      if (!title && !url && !it.box) continue;          // 빈 칸은 건너뜀
+      const base = { kind: 'link', title };
+
+      if (!it.locked) {
+        if (!url) throw new Error(it.box ? `${where}: 잠금을 풀려면 주소를 다시 입력해 주세요.` : `${where}: 주소를 입력해 주세요.`);
+        out.push({ ...base, url });
+        continue;
+      }
+      const hint = (it.hint || '').trim();
+      const pass = it.pass || it.knownPass;
+      if (url) {
+        if (!pass) throw new Error(`${where}: 링크 비밀번호를 입력해 주세요.`);
+        const lock = await LT.encrypt(url, pass);
+        out.push({ ...base, ...(hint ? { hint } : {}), lock });
+        it._next = { box: lock, knownPass: pass };
+      } else if (it.box) {
+        if (it.pass) throw new Error(`${where}: 비밀번호를 바꾸려면 주소도 다시 입력해 주세요.`);
+        out.push({ ...base, ...(hint ? { hint } : {}), lock: it.box });
+      } else {
+        throw new Error(`${where}: 주소를 입력해 주세요.`);
+      }
+    }
+    return out;
+  }
+
+  async function save() {
+    const btn = document.getElementById('save');
+    btn.disabled = true;
+    status('저장하는 중…');
+    try {
+      const data = {
+        profile: {
+          name: profile.name.trim(), bio: profile.bio.trim(),
+          avatar: profile.avatar.trim(), footer: profile.footer.trim(),
+        },
+        links: await buildLinks(),
+      };
+      let payload = { version: 1, locked: false, data };
+      let nextSitePass = sitePass;
+      if (site.lock) {
+        const pass = site.newPass || sitePass;
+        if (!pass) throw new Error('사이트 전체 비밀번호를 입력해 주세요.');
+        payload = { version: 1, locked: true, ...(site.hint.trim() ? { hint: site.hint.trim() } : {}), box: await LT.encrypt(JSON.stringify(data), pass) };
+        nextSitePass = pass;
+      }
+      const body = {
+        message: '링크 업데이트',
+        content: LT.toB64(JSON.stringify(payload, null, 2) + '\n'),
+        branch: cfg.branch,
+      };
+      if (sha) body.sha = sha;
+      const res = await gh('PUT', `/contents/${FILE}`, body);
+      sha = res.content.sha;
+      raw = payload;
+
+      // 저장 성공 후 상태 정리
+      sitePass = nextSitePass;
+      site.newPass = '';
+      items.forEach((it) => {
+        if (it._next) { it.box = it._next.box; it.knownPass = it._next.knownPass; delete it._next; }
+        if (it.kind === 'link' && !it.locked) { it.box = null; it.knownPass = ''; }
+        it.pass = '';
+      });
+      editor();
+      status('저장했어요. 사이트에는 1분쯤 뒤에 반영돼요.', 'good');
+    } catch (err) {
+      items.forEach((it) => delete it._next);
+      status(err.message, 'bad');
+    } finally {
+      const b = document.getElementById('save');
+      if (b) b.disabled = false;
+    }
+  }
+
+  // ── 시작 ──
+  if (cfg.owner && cfg.repo && cfg.token) {
+    app.innerHTML = '<div class="loading">불러오는 중…</div>';
+    gh('GET', '')
+      .then((repo) => { cfg.branch = repo.default_branch || 'main'; return load(); })
+      .catch((err) => loginView(err.message));
+  } else {
+    loginView();
+  }
+})();
+</script>
+</body>
+</html>

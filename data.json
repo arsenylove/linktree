@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "locked": false,
+  "data": {
+    "profile": {
+      "name": "내 이름",
+      "bio": "관리실(admin.html)에서 수정해 주세요.",
+      "avatar": "",
+      "footer": ""
+    },
+    "links": [
+      { "kind": "header", "title": "링크" },
+      { "kind": "link", "title": "트위터", "url": "https://x.com" },
+      { "kind": "link", "title": "깃허브", "url": "https://github.com" }
+    ]
+  }
+}
