@@ -1,17 +1,10 @@
 {
   "version": 1,
-  "locked": false,
-  "data": {
-    "profile": {
-      "name": "내 이름",
-      "bio": "관리실(admin.html)에서 수정해 주세요.",
-      "avatar": "",
-      "footer": ""
-    },
-    "links": [
-      { "kind": "header", "title": "링크" },
-      { "kind": "link", "title": "트위터", "url": "https://x.com" },
-      { "kind": "link", "title": "깃허브", "url": "https://github.com" }
-    ]
+  "locked": true,
+  "hint": "계정 생일 (MMDD)",
+  "box": {
+    "salt": "GU73UodPXXj35Vnlw5jDSA==",
+    "iv": "NDMDlUQo5tVKpWgr",
+    "ct": "C2njcYIVudp4IHxa+FUBV/z6HakCU760yAQfBG+THr07ASgzIhTMmHmdUKTEcWhxIps6U1sC2vbQMtzjWWqnDxrzArB2sipTbkGbGXKfUmQt9aie9fkYGyR1BdbKg5xHo2nVWo4Dj5FywaXZBtqkq1N5j/W5EkEwornR5j4ybOOnJUdL9ooVqHXVBha1RR15lPr49IDqpqJq4aYQvb8JSxGI0AO9r2gUYw+mUasccO9lSuHayjnqssxb4S0KNrDDXWMBDEFTkFbF5BhcsdW/9IA20AF4W/t+udrD5MX3nezQZZO6P+IFi4b5C+F0pKUfQhsn6qJy3u+oKfvTjxBzMAYdCG+cu89Q4f+YeNAxMeG0An8M3YKEkRYSPO8eGBcuB9LFbmzJbrA3AMp2fFnZSRtif2Zsl+US3UOpkUGA8sYA9TM2jZ1UIV4EPbYbtGd+vhx//mSWT7e6zDuYfYcTZ6l75kokO9h33nkGnBRZ/wqEXixdx33bLm1hSlivyq39Ow7/XoEzuKC/LA+DJZF3XB4KbIEhlItrm7SVmAhYgTboe9iXk0lIRSFd1kpCzGHFcykzSdiCaXEHCiVv2SW/0tVNlk91wf8pNtsPi5ZpAfb9sT8l5rOZR9gZiv91MhFGzSlrNhEswcY53Q2liz09xW0PfJfQw6HhewMjL8YBKo9CPAz1DLM6r4crnmVnksBobOyzx6Cz3QCHKVhdfqgAt79OTqLIjKqVH/d6u1gCC+9jGptR5uynOccP0ZXJjtyUFA0OW2I6IB7o3UllLH17v0gKQxIJ/z4HkxN1JKmQsSqb76fKlJ+hOKON5XxQ62s59U9yfBDWnBjEiEevfNQpITfa1pk6Z6MZvbjWZYBaTyEO9Rh2TmsjNA1Tv7knVsh7iJjEN9VwA+6X+80CyoPh8G3j4r8rOy/8l9AUzDnTaaInHkTUdG0VQ7Vqhvgg+AmQ5GZGrDG88xTvTF3VoHMNyA=="
   }
 }
